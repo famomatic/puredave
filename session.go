@@ -752,6 +752,22 @@ func (s *Session) KeyRatchet(userID string) KeyRatchet {
 	return NewMLSKeyRatchet(s.currentState.CipherSuite(), base)
 }
 
+// PendingKeyRatchet dérive la clé du groupe en attente sans le promouvoir :
+// après un sole member reset, le bot peut chiffrer seul, mais l'état du groupe reste intact.
+func (s *Session) PendingKeyRatchet(userID string) KeyRatchet {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.pendingGroupState == nil {
+		return nil
+	}
+
+	id, _ := strconv.ParseUint(userID, 10, 64)
+	base := s.pendingGroupState.Export(UserMediaKeyBaseLabel, littleEndianBytes(id), aesGCM128KeyBytes)
+
+	return NewMLSKeyRatchet(s.pendingGroupState.CipherSuite(), base)
+}
+
 // Roster returns the user IDs and signature keys of the established group.
 func (s *Session) Roster() RosterMap {
 	s.mu.Lock()

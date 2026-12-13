@@ -193,7 +193,15 @@ func (g *GatewaySession) OnSelectProtocolAck(version ProtocolVersion) {
 func (g *GatewaySession) OnPrepareTransition(transitionID uint16, version ProtocolVersion) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+
 	g.prepareTransition(transitionID, version)
+
+	if transitionID == InitTransitionID && version != DisabledVersion {
+		if r := g.session.PendingKeyRatchet(g.selfUserID); r != nil {
+			g.encryptor.SetKeyRatchet(r) // sole member : on chiffre avec la clé du groupe en attente
+		}
+	}
+
 	if transitionID != InitTransitionID {
 		g.report("SendReadyForTransition", g.callbacks.SendReadyForTransition(transitionID))
 	}
